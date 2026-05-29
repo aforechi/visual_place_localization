@@ -1,0 +1,21 @@
+# Copyright (C) 2026 Mitsubishi Electric Research Laboratories (MERL)
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[project]
+name = "visual-place-localization"
+version = "1.0"
+description = "A library for visual place localization"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pre-commit>=4.3.0",
+]
+
+
+[tool.ruff]
+indent-width = 2
+line-length = 80

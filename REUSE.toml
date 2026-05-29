@@ -1,0 +1,19 @@
+version = 1
+
+[[annotations]]
+path = ".vscode/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Mitsubishi Electric Research Laboratories (MERL)"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = "assets/visual_place_recognition/vocabulary"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Mitsubishi Electric Research Laboratories (MERL)"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = "assets/visual_place_recognition/megaloc_onnx_model/megaloc.onnx"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2024 Gabriele Berton and Carlo Masone"
+SPDX-License-Identifier = "MIT"

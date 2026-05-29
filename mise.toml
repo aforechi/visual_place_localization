@@ -1,0 +1,170 @@
+# Copyright (C) 2026 Mitsubishi Electric Research Laboratories (MERL)
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[tools]
+cmake = "3.26"
+python = "3.12.12"
+uv = "latest"
+
+[env]
+_.python.venv = ".venv"
+
+# TODO: adjust to your enviroments
+_.path = ["/usr/local/cuda-12.8/bin"]
+LD_LIBRARY_PATH = "/usr/local/cuda-12.8/lib64:{{env.LD_LIBRARY_PATH|default(value='')}}"
+CUDA_HOME = "/usr/local/cuda-12.8"
+CUDA_VERSION="12.8"
+CUDA_ARCH = 89
+ONNX_VERSION = "1.22.0"
+
+[tasks.configure_mise]
+description = "Configure working folder"
+run = [
+  "mise trust",
+  "mise install",
+  "uv sync"
+]
+
+[tasks.install_dependencies]
+description = "Install system dependencies"
+run = [
+  "sudo apt update",
+  "sudo apt install libopencv-dev",
+]
+
+[tasks.build_faiss]
+description = "Install Faiss from source"
+hide = true
+run = [
+  """
+  if [ "${FORCE_FAISS_CONFIGURE:-0}" = "1" ] || \
+     [ ! -f "thirdparty/faiss/build/build.ninja" ] || \
+     [ ! -f "thirdparty/faiss/build/CMakeCache.txt" ]; then
+    cmake -B thirdparty/faiss/build -S thirdparty/faiss \
+          -DBUILD_SHARED_LIBS=ON \
+          -DFAISS_ENABLE_GPU=ON \
+          -DCUDAToolkit_ROOT=/usr/local/cuda-${CUDA_VERSION} \
+          -DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCH} \
+          -DBUILD_TESTING=OFF \
+          -DFAISS_ENABLE_PYTHON=OFF \
+          -DCMAKE_CUDA_COMPILER=/usr/local/cuda-${CUDA_VERSION}/bin/nvcc \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=thirdparty/faiss/build/install \
+          -GNinja
+  else
+    echo "Faiss already configured. Skipping CMake configure."
+    echo "Set FORCE_FAISS_CONFIGURE=1 to force reconfigure."
+  fi
+  """,
+  "ninja -C thirdparty/faiss/build",
+  "ninja -C thirdparty/faiss/build install",
+]
+
+
+[tasks.configure_onnx]
+description = "Configure ONNX Runtime for CUDA 12.8"
+run = [
+"""
+  archive="thirdparty/onnxruntime-linux-x64-gpu-${ONNX_VERSION}.tgz"
+  install_dir="thirdparty/onnxruntime-linux-x64-gpu-${ONNX_VERSION}"
+
+  cleanup_archive() {
+    rm -f "${archive}"
+  }
+  trap cleanup_archive EXIT
+
+  if [ -f "${install_dir}/include/onnxruntime_cxx_api.h" ] && \
+     [ -f "${install_dir}/lib/libonnxruntime.so" ]; then
+    echo "ONNX Runtime already installed."
+    exit 0
+  fi
+
+  if [ -d "${install_dir}" ]; then
+    echo "Removing incomplete ONNX Runtime install at ${install_dir}."
+    rm -rf "${install_dir}"
+  fi
+
+  mkdir -p thirdparty
+  rm -f "${archive}"
+
+  echo "Disk space before ONNX Runtime download:"
+  df -h thirdparty
+
+  if ! wget -O "${archive}" "https://github.com/microsoft/onnxruntime/releases/download/v${ONNX_VERSION}/onnxruntime-linux-x64-gpu-${ONNX_VERSION}.tgz"; then
+    echo "ONNX Runtime download failed for version ${ONNX_VERSION}." >&2
+    exit 1
+  fi
+
+  echo "Disk space before ONNX Runtime extraction:"
+  df -h thirdparty
+
+  if ! tar -xzf "${archive}" -C thirdparty/; then
+    echo "ONNX Runtime extraction failed. Disk space after failure:" >&2
+    df -h thirdparty >&2
+    rm -rf "${install_dir}"
+    exit 1
+  fi
+
+  echo "Disk space after ONNX Runtime extraction:"
+  df -h thirdparty
+"""
+]
+
+[tasks.install_assets]
+description = "Install required assets"
+run = [
+  """
+  if [ -d assets/visual_place_recognition/megaloc_onnx_model ]; then
+      echo "MegaLoc Assets already installed."
+  else
+      gh release download v1.0.0 -p "megaloc_onnx_model.tar.gz" --dir assets/visual_place_recognition/
+      tar -xvf assets/visual_place_recognition/megaloc_onnx_model.tar.gz -C assets/visual_place_recognition/
+      rm -f assets/visual_place_recognition/megaloc_onnx_model.tar.gz
+  fi
+  """
+]
+
+[tasks.clean_faiss]
+description = "Remove build directory for Faiss"
+hide = true
+run = ["rm -rf thirdparty/faiss/build"]
+
+
+
+[tasks.remove_onnx]
+description = "Clean ONNX Runtime"
+run = "rm -rf thirdparty/onnxruntime-linux-x64-gpu-*"
+
+
+[tasks.build]
+description = "Build the project"
+run = [
+  """
+  cmake -B build -S . \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DUSE_GPU_DATABASE=ON \
+    -DBUILD_TESTS=OFF \
+    -DBUILD_SHARED=ON \
+    -DCMAKE_INSTALL_PREFIX=./build/install \
+    -GNinja
+  """,
+  "ninja -C build",
+  "ninja -C build install",
+]
+
+
+[tasks.clean]
+description = "Clean the project"
+run = ["rm -rf build"]
+
+
+[tasks.build_all]
+description = "Build all thirdparties and main project"
+run = [
+  "mise run install_dependencies",
+  "mise run configure_onnx",
+  "mise run install_assets",
+  "mise run build_faiss",
+  "mise run build",
+]

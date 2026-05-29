@@ -1,0 +1,100 @@
+# Copyright (C) 2026 Mitsubishi Electric Research Laboratories (MERL)
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Compile check
+
+on:   # yamllint disable-line rule:truthy
+  pull_request:
+  push:
+    branches:
+      - main
+    tags-ignore:
+      - '**'
+  workflow_dispatch:
+
+jobs:
+  compile-check:
+    name: Build project (README/mise flow)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash -l {0}
+
+    env:
+      CUDA_HOME: /usr/local/cuda-12.8
+      CUDA_VERSION: '12.8'
+      CUDA_ARCH: '89'
+      ONNX_VERSION: '1.22.0'
+      CUDACXX: /usr/local/cuda-12.8/bin/nvcc
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h /
+
+      - name: Initialize required submodules
+        run: |
+          git submodule sync -- thirdparty/faiss
+          git submodule update --init --recursive thirdparty/faiss
+
+      - name: Add NVIDIA CUDA apt repository
+        run: |
+          wget -qO /tmp/cuda-keyring.deb \
+            https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i /tmp/cuda-keyring.deb
+          rm -f /tmp/cuda-keyring.deb
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-14 g++-14 cmake ninja-build \
+            git libssl-dev libopencv-dev \
+            libboost-all-dev \
+            libgoogle-glog-dev \
+            cuda-compiler-12-8 \
+            cuda-libraries-dev-12-8 \
+            libgflags-dev \
+            libatlas-base-dev \
+            libyaml-cpp-dev \
+            libeigen3-dev \
+            libtbb-dev \
+            wget unzip
+          if apt-cache show libcudnn9-cuda-12 >/dev/null 2>&1; then
+            sudo apt-get install -y libcudnn9-cuda-12
+          elif apt-cache show cudnn9-cuda-12 >/dev/null 2>&1; then
+            sudo apt-get install -y cudnn9-cuda-12
+          fi
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          df -h /
+
+      - name: Set up mise
+        uses: jdx/mise-action@v2
+
+      - name: Configure mise environment
+        run: |
+          mise trust
+          mise install
+          uv sync
+
+      - name: Configure ONNX Runtime
+        run: mise run configure_onnx
+
+      - name: Build Faiss
+        run: mise run build_faiss
+
+      - name: Build and install project
+        run: mise run build

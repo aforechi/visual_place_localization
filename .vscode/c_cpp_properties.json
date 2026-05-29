@@ -1,0 +1,19 @@
+{
+  "configurations": [
+    {
+      "name": "Linux",
+      "includePath": [
+        "/usr/include/opencv4/**",
+        "${workspaceFolder}/thirdparty/faiss/build/install/include/**",
+        "${workspaceFolder}/thirdparty/onnxruntime-linux-x64-gpu-1.22.0/include/**",
+        "${workspaceFolder}/visual_place_localization/include/**"
+      ],
+      "defines": [],
+      "compilerPath": "/usr/bin/g++",
+      "cppStandard": "c++23",
+      "intelliSenseMode": "linux-clang-x64",
+      "compileCommands": "${workspaceFolder}/build/compile_commands.json"
+    }
+  ],
+  "version": 4
+}

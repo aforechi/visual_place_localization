@@ -1,0 +1,12 @@
+# Copyright (C) 2026 Mitsubishi Electric Research Laboratories (MERL)
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+@PACKAGE_INIT@
+
+include(${CMAKE_CURRENT_LIST_DIR}/VisualPlaceLocalizationTargets.cmake)
+include(CMakeFindDependencyMacro)
+
+find_dependency(OpenCV REQUIRED)
+
+check_required_components(VisualPlaceLocalization)
