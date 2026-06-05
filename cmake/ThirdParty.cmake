@@ -48,6 +48,6 @@ find_package(Faiss
 message("   ==> Faiss configured")
 
 # ONNX Runtime
-set(ONNXRUNTIME_ROOTDIR "${CMAKE_SOURCE_DIR}/thirdparty/onnxruntime-linux-x64-gpu-1.22.0")
+set(ONNXRUNTIME_ROOTDIR "${CMAKE_SOURCE_DIR}/thirdparty/onnxruntime-linux-x64-gpu-1.18.1")
 include_directories("${ONNXRUNTIME_ROOTDIR}/include")
 link_directories("${ONNXRUNTIME_ROOTDIR}/lib")
